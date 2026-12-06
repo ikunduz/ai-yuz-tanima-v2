@@ -1,0 +1,6 @@
+{
+  "_aciklama": "Bu sergiye ozel ayarlar. Burada yazan her deger config/varsayilan.json icindeki ayni degerin yerine gecer. Bir metni ya da sureyi degistirmek icin satiri varsayilan.json'dan ayni bolumun altina kopyala. Kaydettikten sonra sayfa yenilenince (ya da ertesi sabah) gecerli olur. Dosya bozulursa uygulama varsayilan ayarlarla calismaya devam eder ve tani panelinde uyari gosterir.",
+
+  "texts": {
+  }
+}

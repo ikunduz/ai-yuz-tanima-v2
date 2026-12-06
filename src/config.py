@@ -8,6 +8,8 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 @dataclass
 class AppConfig:
     camera_index: int = 0
+    camera_mjpg: bool = True
+    camera_fps: float = 30.0
     frame_width: int = 1280
     frame_height: int = 720
     target_render_fps: float = 30.0
@@ -53,9 +55,19 @@ class AppConfig:
         / "FP16"
         / "age-gender-recognition-retail-0013.xml"
     )
-    age_inference_interval_ms: int = 200
-    age_smoothing_alpha: float = 0.22
-    age_min_face_width: int = 84
+    # Age: every usable frame counts with a quality weight (see src/age_aggregator.py).
+    age_inference_interval_ms: int = 120
+    age_locked_refresh_ms: int = 1000
+    age_min_face_width: int = 64
+    age_good_face_width: int = 150
+    age_gate_max_yaw_ratio: float = 0.35
+    age_gate_max_roll_degrees: float = 30.0
+    age_flip_tta: bool = True
+    age_window: int = 12
+    age_change_years: float = 2.0
+    age_lock_samples: int = 6
+    age_lock_weight: float = 3.0
+    age_lock_ms: int = 1500
     age_crop_padding_ratio: float = 0.18
     age_crop_top_bias_ratio: float = 0.08
     age_context_padding_ratio: float = 0.32
@@ -65,17 +77,7 @@ class AppConfig:
     age_body_above_face_scale: float = 1.15
     age_body_below_face_scale: float = 4.8
     age_bias_years: float = 0.0
-    age_history_size: int = 6
-    age_history_trim: int = 1
     gray_hair_bonus_max_years: float = 0.0
-    age_stability_required_frames: int = 2
-    age_stability_min_tracking_confidence: float = 0.82
-    age_stability_min_presence: float = 0.55
-    age_stability_max_expression: float = 0.22
-    age_stability_max_mouth_open: float = 0.18
-    age_stability_max_motion: float = 0.055
-    age_stability_max_yaw_ratio: float = 0.14
-    age_stability_max_roll_degrees: float = 10.0
     # ── Duo challenge ───────────────────────────────────
     duo_smile_threshold: float = 0.50
     duo_smile_hold_seconds: float = 2.0

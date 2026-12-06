@@ -276,7 +276,6 @@ def main() -> None:
                 challenge_state == "idle"
                 and mode == "tracking"
                 and primary_face is not None
-                and primary_face.age_years is not None
                 and not duo_manager.blocks_solo
                 and not kids_manager.blocks_solo
                 and (

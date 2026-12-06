@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Yapay Zekâ Aynası – Kasa Giydirme</title>
+<script>window.designReady = false;</script>
+<style>
+  /* 1:1 print scale. Trim 1200 x 1600 mm + 20 mm bleed on every side. */
+  @page { size: 1240mm 1640mm; margin: 0; }
+  :root {
+    --ground-1: #241857;
+    --ground-2: #150F3A;
+    --ground-3: #0C0824;
+    --ink: #FFFFFF;
+    --ink-soft: rgba(255,255,255,.80);
+    --accent: #F25CB4;
+    --line: #FFFFFF;
+    --net: rgba(255,255,255,.075);
+    --net-dot: rgba(255,255,255,.17);
+    --plinth: #0A0720;
+    --mutlu: #7DDC46; --saskin: #FFC84B; --kizgin: #FF5F46; --uzgun: #5096F5;
+  }
+  body.light {
+    --ground-1: #FFFFFF;
+    --ground-2: #F2EEF8;
+    --ground-3: #E4DDF0;
+    --ink: #1C1442;
+    --ink-soft: rgba(28,20,66,.78);
+    --accent: #C8197F;
+    --line: #2A1F66;
+    --net: rgba(42,31,102,.09);
+    --net-dot: rgba(42,31,102,.20);
+    --plinth: #1C1442;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1240mm; height: 1640mm; }
+  body {
+    font-family: "Avenir Next", "Avenir", sans-serif;
+    color: var(--ink);
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+    position: relative; overflow: hidden;
+    background:
+      radial-gradient(ellipse 900mm 820mm at 74% 64%, var(--ground-1) 0%, var(--ground-2) 55%, var(--ground-3) 100%);
+  }
+  .net { position: absolute; inset: 0; }
+  .net svg { width: 1240mm; height: 1640mm; display: block; }
+  .net-lines line { stroke: var(--net); stroke-width: .8; }
+  .net-dots circle { fill: var(--net-dot); }
+
+  .trim { position: absolute; left: 20mm; top: 20mm; width: 1200mm; height: 1600mm; }
+  .abs { position: absolute; }
+
+  /* ── Top band: 0–140 mm (160–146 cm from the floor), camera at ~150 cm ── */
+  .logo-bdm { left: 62mm; top: 26mm; height: 104mm; }
+  .logo-bdm svg, .logo-bdm img { height: 104mm; width: auto; display: block; }
+  .logo-ebb { right: 62mm; top: 50mm; height: 62mm; }
+  .logo-ebb img { height: 62mm; display: block; }
+  .title { top: 71mm; font-weight: 800; font-size: 44mm; line-height: 1; letter-spacing: .03em; white-space: nowrap; }
+  .title.left { right: calc(1200mm - 506mm); text-align: right; }
+  .title.right { left: 694mm; }
+  .title .hl { color: var(--accent); }
+  .cam-rings { left: 600mm; top: 100mm; width: 0; height: 0; }
+  .cam-rings i { position: absolute; border-radius: 50%; border: 1.2mm solid var(--accent); transform: translate(-50%, -50%); }
+  .cam-rings i:nth-child(1) { width: 112mm; height: 112mm; opacity: .9; }
+  .cam-rings i:nth-child(2) { width: 140mm; height: 140mm; opacity: .45; border-width: .9mm; }
+  .cam-rings i:nth-child(3) { width: 168mm; height: 168mm; opacity: .2; border-width: .7mm; }
+
+  /* ── TV opening: 1070 x 610 mm, 85–146 cm from the floor ── */
+  .tv { left: 65mm; top: 140mm; width: 1070mm; height: 610mm; background: #000; }
+
+  /* ── Lower panel: 750–1600 mm (85–0 cm from the floor) ── */
+  .glow { left: 520mm; top: 760mm; width: 700mm; height: 640mm;
+          background: radial-gradient(closest-side, rgba(242,92,180,.20), rgba(242,92,180,0)); }
+  body.light .glow { background: radial-gradient(closest-side, rgba(200,25,127,.10), rgba(200,25,127,0)); }
+  .hero { left: 548mm; top: 796mm; }
+  .hero svg { height: 500mm; width: auto; display: block; overflow: visible; }
+  .mesh-edges line { stroke: var(--line); stroke-width: .9; }
+  .mesh-features line { stroke: var(--line); stroke-width: 2.4; stroke-opacity: .95; }
+  .mesh-dots circle { fill: var(--line); }
+  .labels .lbl { font-family: "Avenir Next"; font-weight: 800; font-size: 36px; letter-spacing: .04em; }
+  .labels .note { font-family: "Avenir Next"; font-weight: 500; font-size: 18px; fill: var(--ink-soft); }
+  body.light .labels .lbl[fill="#FFC84B"] { fill: #C98A00; }
+
+  .col { left: 65mm; width: 470mm; }
+  .eyebrow { font-weight: 700; font-size: 13.5mm; letter-spacing: .16em; color: var(--accent); }
+  .h1 { font-weight: 700; font-size: 50mm; line-height: 1.05; letter-spacing: -.005em; }
+  .body { font-weight: 500; font-size: 19mm; line-height: 1.38; color: var(--ink-soft); }
+  .body b { color: var(--ink); font-weight: 700; }
+  .steps { display: flex; flex-direction: column; gap: 16mm; }
+  .step { display: flex; align-items: center; gap: 15mm; }
+  .num { flex: 0 0 46mm; height: 46mm; border-radius: 50%; border: 1.6mm solid var(--accent);
+         display: flex; align-items: center; justify-content: center;
+         font-weight: 800; font-size: 25mm; color: var(--accent); }
+  .step-title { font-weight: 700; font-size: 22.5mm; line-height: 1.1; }
+  .step-sub { font-weight: 500; font-size: 15.5mm; line-height: 1.3; color: var(--ink-soft); margin-top: 2mm; }
+  .duo { display: inline-flex; align-items: center; gap: 9mm; padding: 7mm 14mm 7mm 10mm;
+         border-radius: 30mm; border: .8mm solid rgba(255,255,255,.28); font-weight: 600; font-size: 15mm; }
+  body.light .duo { border-color: rgba(28,20,66,.25); }
+  .duo .faces { display: flex; gap: 3mm; }
+  .duo .faces i { width: 12mm; height: 12mm; border-radius: 50%; display: block; }
+  .duo .faces i:first-child { background: var(--mutlu); }
+  .duo .faces i:last-child { background: var(--uzgun); }
+
+  .privacy { left: 65mm; top: 1416mm; width: 1070mm; padding-top: 14mm; border-top: .8mm solid rgba(255,255,255,.18);
+             display: flex; align-items: center; gap: 12mm; font-weight: 500; font-size: 15.5mm; color: var(--ink-soft); }
+  body.light .privacy { border-top-color: rgba(28,20,66,.18); }
+  .privacy b { color: var(--ink); font-weight: 700; }
+  .lock { position: relative; flex: 0 0 20mm; height: 24mm; }
+  .lock::before { content: ""; position: absolute; left: 4mm; top: 0; width: 12mm; height: 12mm;
+                  border: 2.2mm solid var(--accent); border-bottom: 0; border-radius: 7mm 7mm 0 0; }
+  .lock::after { content: ""; position: absolute; left: 0; top: 10mm; width: 20mm; height: 14mm;
+                 background: var(--accent); border-radius: 2.5mm; }
+  .plinth { left: -20mm; top: 1500mm; width: 1240mm; height: 120mm; background: var(--plinth); }
+
+  /* ── Production guide overlay (only in the guide PDF) ── */
+  .guide { display: none; }
+  body.show-guide .guide { display: block; }
+  .g-line { position: absolute; border: 1.5mm dashed #FF2A2A; }
+  .g-safe { position: absolute; border: 1mm dashed #00E0FF; }
+  .g-label { position: absolute; font: 700 16mm "Avenir Next"; color: #FF2A2A; background: rgba(255,255,255,.92);
+             padding: 3mm 6mm; border-radius: 3mm; white-space: nowrap; }
+  .g-label.cyan { color: #007C8C; }
+  .g-cam { position: absolute; left: 545mm; top: 72mm; width: 110mm; height: 56mm; border-radius: 10mm;
+           background: rgba(255,255,255,.85); border: 1.5mm solid #FF2A2A; }
+</style>
+</head>
+<body class="{{THEME}}">
+  <div class="net">{{NETWORK}}</div>
+  <div class="trim">
+    <div class="abs plinth"></div>
+
+    <div class="abs logo-bdm">{{BDM_LOGO}}</div>
+    <div class="abs title left">YAPAY ZEKÂ</div>
+    <div class="abs cam-rings"><i></i><i></i><i></i></div>
+    <div class="abs title right">AYNASI</div>
+    <div class="abs logo-ebb"><img src="{{EBB_LOGO}}" alt=""></div>
+
+    <div class="abs tv"></div>
+
+    <div class="abs glow"></div>
+    <div class="abs hero">{{HERO}}</div>
+
+    <div class="abs col" style="top: 800mm;">
+      <div class="eyebrow">DENEY · YÜZ VE DUYGU ALGISI</div>
+      <div class="h1" style="margin-top: 9mm;">Bilgisayar yüzünü<br>nasıl görür?</div>
+      <div class="body" style="margin-top: 14mm;">
+        Kamera yüzünü bulur ve onu <b>478 noktalık</b> bir haritaya çevirir.
+        Yapay zekâ bu noktaların nasıl hareket ettiğine bakarak
+        <b>duygunu</b> ve <b>yaşını</b> tahmin eder.
+      </div>
+    </div>
+
+    <div class="abs col" style="top: 1112mm;">
+      <div class="eyebrow">NASIL OYNANIR?</div>
+      <div class="steps" style="margin-top: 12mm;">
+        <div class="step"><div class="num">1</div><div><div class="step-title">Ekranın karşısına geç</div><div class="step-sub">Yüzünü kameraya çevir.</div></div></div>
+        <div class="step"><div class="num">2</div><div><div class="step-title">Gülümse, oyun başlasın</div><div class="step-sub">Birkaç saniye gülümsemen yeter.</div></div></div>
+        <div class="step"><div class="num">3</div><div><div class="step-title">Duyguları taklit et</div><div class="step-sub">Ekrandaki görevi yap, puanını gör.</div></div></div>
+      </div>
+    </div>
+
+    <div class="abs" style="left: 640mm; top: 1330mm;">
+      <div class="duo"><span class="faces"><i></i><i></i></span>Arkadaşını çağır: yan yana durunca düello başlar!</div>
+    </div>
+
+    <div class="abs privacy">
+      <span class="lock"></span>
+      <span><b>Görüntün kaydedilmez, hiçbir yere gönderilmez.</b> Tüm hesaplama bu cihazın içinde yapılır.</span>
+    </div>
+
+    <!-- production guide -->
+    <div class="guide">
+      <div class="g-line" style="left:-1mm; top:-1mm; width:1202mm; height:1602mm; border-color:#FF2A2A;"></div>
+      <div class="g-safe" style="left:40mm; top:40mm; width:1120mm; height:1520mm;"></div>
+      <div class="g-line" style="left:65mm; top:140mm; width:1070mm; height:610mm;"></div>
+      <div class="g-cam"></div>
+      <div class="g-label" style="left:420mm; top:-2mm;">Kamera ~150 cm (yer ve genişlik teyit edilecek)</div>
+      <div class="g-label" style="left:95mm; top:170mm;">TV açıklığı ≈ 1070 × 610 mm · alt kenar 85 cm, üst kenar 146 cm (LG 48C1) · karkastan teyit edilecek</div>
+      <div class="g-label" style="left:95mm; top:220mm;">Kesim çizgisi (trim) 1200 × 1600 mm · taşma payı 20 mm (matbaanın istediği değere göre güncellenecek)</div>
+      <div class="g-label cyan" style="left:95mm; top:270mm;">Mavi kesikli çizgi: güvenli alan (kenardan 40 mm içeride yazı / logo yok)</div>
+      <div class="g-label" style="left:95mm; top:1520mm;">Süpürgelik bölgesi (alt 10 cm): ayakkabı teması, içerik yok</div>
+    </div>
+  </div>
+<script>
+  document.fonts.ready.then(() => { window.designReady = true; });
+</script>
+</body>
+</html>

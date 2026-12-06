@@ -1,0 +1,130 @@
+﻿YAPAY ZEKÂ AYNASI — KURULUM VE BAKIM
+====================================
+
+USB'de neler var
+----------------
+  1_KUR.bat        Tek seferlik kurulum (yönetici izni ister)
+  2_TANI.bat       Hiçbir şeyi değiştirmeden kontrol eder, "rapor" klasörüne yazar
+  3_KALDIR.bat     Kiosk ayarlarını kaldırır (dosyalar ve sayaçlar kalır)
+  4_GUNCELLE.bat   USB'deki yeni sürümü kurar, sergiyi yeniden başlatır
+  uygulama\        Programın kendisi (kurulumda C:\YapayZekaAynasi\uygulama'ya kopyalanır)
+  python\          (isteğe bağlı) python-3.11.x-amd64.exe — yoksa internetten indirilir
+  chrome\          (isteğe bağlı) Chrome Enterprise MSI 64 bit — yoksa internetten indirilir
+  rustdesk\        (isteğe bağlı) RustDesk kurulum dosyası — uzaktan bakım için
+  paketler\        (isteğe bağlı) Python paketleri; ağ indirmeyi engelliyorsa
+  rapor\           Kurulum ve tanı raporları buraya yazılır
+
+
+KURULUMDAN ÖNCE
+---------------
+  1. Kamerayı bilgisayarın arka USB 3 girişine takın (uzatma kablosu kullanmayın).
+     Kamera ekranın üstünde, ortada, ~10° aşağı bakacak şekilde durmalı.
+  2. TV'yi HDMI ile bağlayın. Windows ekran ayarları: TV tek ekran (ya da ana ekran),
+     3840×2160, 60 Hz. Ölçekleme önerilen (genelde %300) kalabilir.
+  3. NVIDIA sürücüsü güncel olsun (nvidia.com > GeForce RTX 4060). Tanı ekranında
+     "CUDA çalışıyor" görünmezse yaş tahmini yavaş çalışır.
+  4. İnternet bağlantısı olsun (ilk kurulum ~3 GB indirir). Ağ engelliyorsa
+     aşağıdaki "İnternetsiz kurulum" bölümüne bakın.
+
+
+KURULUM
+-------
+  1. USB'yi takın, 1_KUR.bat'a çift tıklayın, yönetici iznine EVET deyin.
+  2. Önce tanı çalışır. [X] satırları varsa not alın (çoğu belediye ilkesidir, aşağıya bakın).
+  3. Kiosk hesabı sorulur: bu bilgisayardaki YEREL bir hesap (ör. "sergi").
+     Yoksa kurulum şifresiz, standart bir hesap açmayı teklif eder.
+  4. Paketler iner (15–40 dk). Sonunda "CUDA çalışıyor: NVIDIA GeForce RTX 4060" görmelisiniz.
+  5. RustDesk şifresi sorulur; ekrandaki ID ve şifrenin fotoğrafını çekin.
+  6. Yeniden başlatın. Bilgisayar kiosk hesabıyla kendi açılmalı, ~1 dakika içinde
+     "Yapay Zekâ Aynası" ekranı gelmeli.
+
+
+GÜNLÜK KULLANIM
+---------------
+  Açma:     Bilgisayar açık kalır. Sabah TV'yi kumandayla açın.
+  Kapama:   Akşam TV'yi KUMANDAYLA kapatın (OLED piksel bakımı bekleme modunda çalışır).
+            Bilgisayarı kapatmak gerekmez. Kapatırsanız açınca sergi kendiliğinden gelir.
+  Elektrik kesilirse: BIOS ayarı yapıldıysa bilgisayar kendi açılır, sergi kendi başlar.
+
+
+GİZLİ TUŞLAR (klavye takınca)
+-----------------------------
+  Ctrl+Shift+D        Tanı paneli: kamera, fps, ekran kartı (cuda), yaş süresi, hatalar
+  Ctrl+Shift+R        Sayfayı yenile (metin değişikliklerini görmek için)
+  Ctrl+Shift+Q (2 kez) BAKIM MODU: sergi kapanır, masaüstüne düşersiniz.
+                      Geri dönmek: masaüstündeki "Yapay Zeka Aynasi - Baslat" kısayolu
+                      ya da bilgisayarı yeniden başlatmak.
+
+
+METİNLERİ VE OYUNLARI DEĞİŞTİRMEK
+---------------------------------
+  Dosya: C:\YapayZekaAynasi\uygulama\config\deney.json   (Not Defteri ile)
+  Tüm varsayılanlar: config\varsayilan.json — bu dosyayı DEĞİŞTİRMEYİN; değiştirmek
+  istediğiniz satırı aynı bölüm adıyla deney.json'a kopyalayın. Örnek:
+
+    {
+      "texts": {
+        "attract.title": "Yapay Zekâ Aynası",
+        "invite.smileSolo": "Gülümse, oyun başlasın!"
+      },
+      "flow": { "solo": ["emotionRace", "dance"] }
+    }
+
+  Kaydedip Ctrl+Shift+R'ye basın. Virgül/tırnak hatası olursa sergi varsayılanlarla
+  çalışır ve tanı panelinde uyarı çıkar. Kamera ayarları ("perception") için
+  bilgisayarı yeniden başlatın. Güncelleme (4_GUNCELLE.bat) bu dosyayı EZMEZ.
+
+
+SORUN OLURSA
+------------
+  - 2_TANI.bat'ı çalıştırın; rapor USB'deki "rapor" klasörüne yazılır.
+  - Kayıtlar: C:\YapayZekaAynasi\log\bekci.log, sunucu-dongu.log
+              C:\YapayZekaAynasi\uygulama\logs\sunucu.log
+  - Bekçi her dakika kontrol eder: sunucu ya da Chrome kapanırsa/takılırsa
+    en geç ~3 dakikada kendisi yeniden başlatır. Sabah 05–07 arası günlük tazeleme yapar.
+  - "Kamera bekleniyor" yazıyorsa: kablo, Windows kamera izni, kamera numarası
+    (deney.json: "perception": { "camera_index": 1 }).
+
+
+BİLGİ İŞLEMDEN İSTENECEKLER (bilgisayar belediye etki alanında)
+---------------------------------------------------------------
+  Etki alanı grup ilkeleri kiosk ayarlarını ezebilir. Bu bilgisayar için istisna isteyin:
+  1. Yerel kiosk hesabıyla OTOMATİK OTURUM AÇMA (AutoAdminLogon) engellenmesin.
+     Oturum öncesi "yasal uyarı" penceresi bu bilgisayarda gösterilmesin
+     (o pencere otomatik oturumu durdurur).
+  2. Hareketsizlikte ekran kilidi ve zorunlu ekran koruyucu kapalı olsun.
+  3. Uyku / ekran kapanma ilkeleri uygulanmasın.
+  4. Windows Update yeniden başlatmaları yalnız 22:00–07:00 arasında olsun.
+  5. Masaüstü uygulamalarının kameraya erişimi engellenmesin (LetAppsAccessCamera).
+  6. (Uzak bakım için) RustDesk'e izin verilsin; ya da kurumun uzak erişim çözümü.
+  Kiosk kullanıcı adını ve bilgisayar adını tanı raporundan verebilirsiniz.
+
+
+BIOS (HP Elite Tower 800 G9) — elle, bir kez
+---------------------------------------------
+  Açılışta F10 > Advanced > Power-On Options > "After Power Loss" = "Power On".
+  Kaydedip çıkın (F10). Böylece elektrik gelince bilgisayar kendiliğinden açılır.
+
+
+TV (LG OLED 48C1) — OLED ömrü için
+-----------------------------------
+  - Genel > OLED Ekran Bakımı > "Ekran Kaydırma" AÇIK, "Logo Parlaklığı Ayarı" Düşük.
+  - Genel > Eko Mod / Otomatik Kapanma: "Otomatik Kapanma" KAPALI (sinyal varken kapanmasın).
+  - Resim modu "Standart"; OLED ışığı ~70 yeterli (çok parlak salonda artırın).
+  - Her akşam kumandayla kapatın; arada bir "Piksel Yenileyici"yi elle çalıştırmak iyi olur.
+  Yazılım da kendi korur: yazılar yavaşça kayar, 10 dk kimse yoksa ekran kararır.
+
+
+İNTERNETSİZ KURULUM (ağ indirmeyi engellerse)
+---------------------------------------------
+  Mac'te proje klasöründe (internet olan yerde):
+    scripts/paket_indir.sh /Volumes/USB/YapayZekaAynasi/paketler
+  Bu, Windows + Python 3.11 için tüm paketleri (CUDA'lı torch dahil, ~3.5 GB) indirir.
+  Kurulum "paketler" klasörünü görünce internete hiç çıkmaz.
+  Python ve Chrome kurulum dosyalarını da "python" ve "chrome" klasörlerine koyun.
+
+
+USB'Yİ HAZIRLAMAK (Mac'te)
+--------------------------
+    scripts/usb_hazirla.sh /Volumes/USB
+  Yalnızca gereken dosyaları (kaynak kod, web, ayarlar, modeller, kurulum) kopyalar.

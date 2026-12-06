@@ -1,11 +1,18 @@
+# Windows (RTX 4060): torch and torchvision come from the CUDA index first, see kurulum/install.ps1:
+#   pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cu128
 mediapipe==0.10.33
 opencv-contrib-python==4.11.0.86
+# EmotiEffLib pulls opencv-python too; pinned to the same version so both cv2 packages match.
+opencv-python==4.11.0.86
 numpy==1.26.4
 openvino==2025.3.0
 torch==2.8.0
+torchvision==0.23.0
 timm==0.8.13.dev0
 transformers==4.51.0
 accelerate==1.10.1
 huggingface_hub==0.36.2
 safetensors==0.7.0
 emotiefflib==1.1.1
+onnxruntime==1.19.2
+aiohttp==3.13.5

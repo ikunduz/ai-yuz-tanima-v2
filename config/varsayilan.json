@@ -1,0 +1,217 @@
+{
+  "_aciklama": "Varsayilan ayarlar. Bu dosyayi degistirme: degistirmek istedigin satiri config/deney.json dosyasina ayni bolum adiyla kopyala ve orada degistir.",
+
+  "server": { "port": 8765 },
+
+  "perception": {
+    "_aciklama": "Kamera ve yuz analizi. Alan adlari src/config.py ile aynidir.",
+    "camera_index": 0,
+    "frame_width": 1920,
+    "frame_height": 1080,
+    "camera_fps": 30,
+    "camera_mjpg": true,
+    "max_faces": 6
+  },
+
+  "stream": { "width": 1280, "jpeg_quality": 80 },
+
+  "pose": { "model": "models/pose_landmarker_full.task", "max_people": 2 },
+
+  "display": {
+    "mirror": true,
+    "showAge": true,
+    "showDailyCounter": true,
+    "showGroupRecord": true,
+    "idleDimMinutes": 10,
+    "attractAfterSeconds": 2.5,
+    "burnInDriftPx": 10,
+    "maxPixelRatio": 1.5,
+    "_maxPixelRatio": "Cizim cozunurlugu. Tani panelinde ekran fps 50'nin altina duserse 1 ya da 0.75 yap."
+  },
+
+  "audio": {
+    "enabled": true,
+    "volume": 0.6,
+    "musicVolume": 0.45,
+    "quietFrom": "",
+    "quietTo": ""
+  },
+
+  "flow": {
+    "_aciklama": "Oyun secimi kisi sayisina gore yapilir. Listelerdeki oyunlar sirayla doner; listeden cikarilan oyun hic oynanmaz. groupStartShare: grup oyununun baslamasi icin gulumsemesi gereken kisi orani (0.75 = dortte uc).",
+    "inviteDelaySeconds": 6,
+    "smileThreshold": 0.55,
+    "smileHoldSeconds": 2.0,
+    "smileKeepSeconds": 4,
+    "cooldownSeconds": 12,
+    "playerLostSeconds": 4,
+    "kidsMaxAge": 12,
+    "groupMinPeople": 3,
+    "groupStartShare": 0.75,
+    "solo": ["emotionRace", "dance", "statue"],
+    "kids": ["animals", "dance"],
+    "duo": ["duel", "danceDuel"],
+    "group": ["groupSmile"]
+  },
+
+  "games": {
+    "emotionRace": {
+      "countdownSeconds": 5,
+      "taskSeconds": 5,
+      "resultSeconds": 8.5,
+      "tasks": ["happy", "surprised", "angry", "sad"]
+    },
+    "statue": { "countdownSeconds": 5, "seconds": 8, "resultSeconds": 8.5 },
+    "animals": {
+      "countdownSeconds": 4,
+      "taskSeconds": 6,
+      "resultSeconds": 10,
+      "tasks": [
+        { "emotion": "happy", "image": "kids/happy_dog.png" },
+        { "emotion": "surprised", "image": "kids/surprised_owl.png" },
+        { "emotion": "angry", "image": "kids/angry_lion.png" },
+        { "emotion": "sad", "image": "kids/sad_cat.png" }
+      ]
+    },
+    "duel": {
+      "introSeconds": 5,
+      "countdownSeconds": 5,
+      "taskSeconds": 5,
+      "resultSeconds": 10,
+      "tasks": ["happy", "surprised", "angry", "sad"]
+    },
+    "groupSmile": {
+      "countdownSeconds": 3,
+      "seconds": 20,
+      "smileThreshold": 0.5,
+      "fillSeconds": 4,
+      "resultSeconds": 8
+    },
+    "dance": {
+      "countdownSeconds": 3,
+      "bpm": 112,
+      "beatsPerPose": 4,
+      "poseCount": 10,
+      "resultSeconds": 8,
+      "_pozlar": "arms: [ekranin solundaki ust kol, on kol, ekranin sagindaki ust kol, on kol] derece. 0 = yana duz, 90 = yukari, -90 = asagi.",
+      "poses": [
+        { "id": "up", "arms": [90, 90, 90, 90] },
+        { "id": "y", "arms": [45, 45, 45, 45] },
+        { "id": "plane", "arms": [0, 0, 0, 0] },
+        { "id": "robot", "arms": [0, 90, 0, 90] },
+        { "id": "disco", "arms": [45, 45, -60, -60] },
+        { "id": "disco2", "arms": [-60, -60, 45, 45] },
+        { "id": "hero", "arms": [-75, -75, 90, 90] },
+        { "id": "head", "arms": [55, 150, 55, 150] },
+        { "id": "penguin", "arms": [-65, -20, -65, -20] }
+      ]
+    }
+  },
+
+  "texts": {
+    "attract.title": "Yapay Zekâ Aynası",
+    "attract.lines": [
+      "Yaklaş, yüzünü tanıyayım",
+      "Gülümse, duygunu tahmin edeyim",
+      "Kaç yaşında göründüğünü merak ediyor musun?",
+      "Arkadaşlarını çağır, birlikte oynayın",
+      "Görüntün kaydedilmez, her şey bu cihazda hesaplanır"
+    ],
+    "attract.camera": "Kamera bekleniyor…",
+    "attract.loading": "Yapay zekâ uyanıyor…",
+    "attract.offline": "Bağlantı kuruluyor…",
+
+    "mirror.countMany": "Karşımda {n} kişi var",
+    "mirror.today": "Bugün {n} kişiyle tanıştım",
+    "mirror.record": "Bugünün rekoru: {n} kişi aynı anda gülümsedi",
+    "mirror.agePending": "yaş hesaplanıyor",
+    "mirror.ageUnit": "yaş",
+    "mirror.hint": "Yüzündeki 478 noktayı izliyorum",
+
+    "emo.happy": "Mutlu",
+    "emo.surprised": "Şaşkın",
+    "emo.angry": "Kızgın",
+    "emo.sad": "Üzgün",
+    "emo.neutral": "Sakin",
+
+    "invite.eyebrow": "SIRADAKİ OYUN",
+    "invite.smileSolo": "Gülümse, oyun başlasın!",
+    "invite.smileDuo": "İkiniz de gülümseyin, oyun başlasın!",
+    "invite.smileGroup": "Herkes gülümsesin, oyun başlasın!",
+
+    "common.ready": "Hazır mısın?",
+    "common.readyMany": "Hazır mısınız?",
+    "common.go": "BAŞLA!",
+    "common.player": "Oyuncu {n}",
+    "common.thanks": "Teşekkürler!",
+    "common.lost": "Oyuncu kadrajdan çıktı",
+
+    "emotionRace.name": "Duygu Yarışı",
+    "emotionRace.desc": "Ekrandaki duyguyu yüzünle göster",
+    "emotionRace.task.happy": "Mutlu ol!",
+    "emotionRace.task.surprised": "Şaşır!",
+    "emotionRace.task.angry": "Kızgın görün!",
+    "emotionRace.task.sad": "Üzgün görün!",
+    "emotionRace.best": "EN İYİ MODUN",
+    "emotionRace.average": "Ortalama puanın",
+
+    "statue.name": "Heykel",
+    "statue.desc": "Hiç kıpırdama, heykel gibi dur!",
+    "statue.active": "Kıpırdama!",
+    "statue.result": "HEYKEL PUANIN",
+    "statue.great": "Taş kesildin!",
+    "statue.ok": "Az kıpırdadın",
+    "statue.low": "Biraz fazla hareketliydin",
+
+    "animals.name": "Sevimli Hayvanlar",
+    "animals.desc": "Hayvanların yüz ifadesini taklit et",
+    "animals.task.happy": "MUTLU KÖPEK",
+    "animals.task.surprised": "ŞAŞKIN BAYKUŞ",
+    "animals.task.angry": "KIZGIN ASLAN",
+    "animals.task.sad": "ÜZGÜN KEDİCİK",
+    "animals.best": "EN İYİ TAKLİDİN",
+
+    "duel.name": "Duygu Düellosu",
+    "duel.desc": "Duyguyu kim daha iyi gösterecek?",
+    "duel.vs": "karşı karşıya",
+    "duel.winner": "KAZANAN",
+    "duel.draw": "Berabere!",
+    "duel.roundWin": "Bu turu {p} aldı",
+
+    "groupSmile.name": "Herkes Gülümsesin",
+    "groupSmile.desc": "Hepiniz aynı anda gülümseyince enerji dolar",
+    "groupSmile.active": "Herkes gülümsesin!",
+    "groupSmile.progress": "{k} / {n} kişi gülümsüyor",
+    "groupSmile.success": "Başardınız!",
+    "groupSmile.successSub": "{n} kişi aynı anda gülümsedi",
+    "groupSmile.fail": "Az kaldı!",
+    "groupSmile.failSub": "Bir dahaki sefere hep birlikte",
+    "groupSmile.record": "Bugünün rekoru!",
+
+    "dance.name": "Dans Taklidi",
+    "dance.desc": "Figürün hareketlerini aynı anda yap",
+    "dance.perfect": "Mükemmel!",
+    "dance.great": "Harika!",
+    "dance.good": "İyi",
+    "dance.miss": "Kaçırdın",
+    "dance.combo": "{n} kombo",
+    "dance.result": "DANS PUANIN",
+    "dance.noBody": "Kollarını görebilmem için biraz geri çekil",
+
+    "danceDuel.name": "Dans Düellosu",
+    "danceDuel.desc": "Hareketleri kim daha iyi yapacak?",
+
+    "pose.up": "Kollar yukarı",
+    "pose.y": "Y harfi",
+    "pose.plane": "Uçak",
+    "pose.robot": "Robot",
+    "pose.disco": "Disko",
+    "pose.disco2": "Disko",
+    "pose.hero": "Süper kahraman",
+    "pose.head": "Eller başta",
+    "pose.penguin": "Penguen",
+
+    "diag.title": "Tanı paneli",
+    "maintenance": "Bakım modu: uygulama kapatılıyor"
+  }
+}

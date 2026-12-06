@@ -14,12 +14,16 @@ from mediapipe.tasks.python.vision.core.vision_task_running_mode import (
 )
 
 try:
+    from .age_aggregator import AgeAggregator, AgeAggregatorSettings, age_sample_weight
     from .age_estimator import age_label_for_years, create_age_estimator, normalize_age_years
+    from .age_worker import AgeJob, AgeWorker
     from .config import AppConfig
     from .emotion_estimator import create_emotion_estimator
     from .model_manager import ensure_face_landmarker_model
 except ImportError:
+    from age_aggregator import AgeAggregator, AgeAggregatorSettings, age_sample_weight
     from age_estimator import age_label_for_years, create_age_estimator, normalize_age_years
+    from age_worker import AgeJob, AgeWorker
     from config import AppConfig
     from emotion_estimator import create_emotion_estimator
     from model_manager import ensure_face_landmarker_model
@@ -35,6 +39,8 @@ class FaceAnalysis:
     top_label: str = "Sakin"
     age_years: Optional[float] = None
     age_label: Optional[str] = None
+    age_state: str = "none"  # none -> first -> locked
+    dwell_ms: int = 0
 
 
 @dataclass
@@ -51,15 +57,13 @@ class TrackedFace:
     label_candidate_frames: int = 0
     last_emotion_inference_ms: int = 0
     pending_emotion_future: Optional[Future] = None
-    age_smoother: Optional["ScalarSmoother"] = None
+    age_agg: Optional[AgeAggregator] = None
     age_years: Optional[float] = None
     age_label: Optional[str] = None
-    age_history: Optional[List[float]] = None
-    age_stable_frames: int = 0
-    last_age_inference_ms: int = 0
-    pending_age_future: Optional[Future] = None
+    age_last_submit_ms: int = 0
     hits: int = 0
     misses: int = 0
+    first_seen_ms: int = 0
     last_seen_ms: int = 0
 
 
@@ -89,24 +93,22 @@ class MetricSmoother:
         return self.alpha
 
 
-class ScalarSmoother:
-    def __init__(self, alpha: float) -> None:
-        self.alpha = alpha
-        self.state: Optional[float] = None
-
-    def update(self, value: float) -> float:
-        if self.state is None:
-            self.state = value
-        else:
-            state = cast(float, self.state)
-            self.state = (state * (1.0 - self.alpha)) + (value * self.alpha)
-        return cast(float, self.state)
-
-
 class FaceAnalyzer:
     def __init__(self, config: AppConfig) -> None:
         self.config = config
         self.age_estimator = create_age_estimator(self.config)
+        self.age_worker = (
+            AgeWorker(self.age_estimator, flip_tta=self.config.age_flip_tta)
+            if self.age_estimator is not None
+            else None
+        )
+        self.age_settings = AgeAggregatorSettings(
+            window=self.config.age_window,
+            change_years=self.config.age_change_years,
+            lock_samples=self.config.age_lock_samples,
+            lock_weight=self.config.age_lock_weight,
+            lock_ms=self.config.age_lock_ms,
+        )
         self.emotion_estimator = create_emotion_estimator(self.config)
         model_path = ensure_face_landmarker_model(self.config.model_path)
         options = vision.FaceLandmarkerOptions(
@@ -128,6 +130,10 @@ class FaceAnalyzer:
     def analyze(self, frame_rgb: np.ndarray) -> List[FaceAnalysis]:
         timestamp_ms = max(int(time.monotonic() * 1000), self.last_timestamp_ms + 1)
         self.last_timestamp_ms = timestamp_ms
+
+        self._apply_age_results()
+        age_worker_ready = self.age_worker is not None and self.age_worker.is_ready()
+        age_jobs: List[AgeJob] = []
 
         mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=frame_rgb)
         result = self.landmarker.detect_for_video(mp_image, timestamp_ms)
@@ -183,13 +189,19 @@ class FaceAnalyzer:
             metrics["presence"] = self._clamp((track.hits + 1) / 8.0)
             age_motion = self._age_motion_delta(track, center, bbox)
             age_yaw_ratio, age_roll_degrees = self._age_pose_metrics(points)
-            age_frame_is_stable = self._is_age_frame_stable(
-                track=track,
-                metrics=metrics,
-                motion_delta=age_motion,
-                yaw_ratio=age_yaw_ratio,
-                roll_degrees=age_roll_degrees,
-            )
+            if age_worker_ready:
+                age_job = self._age_job_for(
+                    track=track,
+                    frame_rgb=frame_rgb,
+                    bbox=bbox,
+                    metrics=metrics,
+                    motion_delta=age_motion,
+                    yaw_ratio=age_yaw_ratio,
+                    roll_degrees=age_roll_degrees,
+                    timestamp_ms=timestamp_ms,
+                )
+                if age_job is not None:
+                    age_jobs.append(age_job)
 
             smoothed_metrics = track.smoother.update(metrics)
             track.anchor = center
@@ -197,17 +209,8 @@ class FaceAnalyzer:
             track.hits += 1
             track.misses = 0
             track.last_seen_ms = timestamp_ms
-            track.age_stable_frames = track.age_stable_frames + 1 if age_frame_is_stable else 0
             matched_track_ids.add(track.track_id)
-
-            age_years, age_label = self._update_age_estimate(
-                track=track,
-                frame_rgb=frame_rgb,
-                bbox=bbox,
-                points=points,
-                frame_is_stable=age_frame_is_stable,
-                timestamp_ms=timestamp_ms,
-            )
+            age_state = track.age_agg.state if track.age_agg is not None else "none"
 
             final_label = self._resolve_top_label(track, smoothed_metrics)
 
@@ -225,10 +228,19 @@ class FaceAnalyzer:
                         metrics=smoothed_metrics,
                     ),
                     top_label=final_label,
-                    age_years=age_years,
-                    age_label=age_label,
+                    age_years=track.age_years,
+                    age_label=track.age_label,
+                    age_state=age_state,
+                    dwell_ms=timestamp_ms - track.first_seen_ms,
                 )
             )
+
+        if age_jobs and self.age_worker is not None:
+            self.age_worker.submit(age_jobs)
+            for job in age_jobs:
+                submitted = self.tracks.get(job.track_id)
+                if submitted is not None:
+                    submitted.age_last_submit_ms = timestamp_ms
 
         self._age_unmatched_tracks(matched_track_ids)
         analyses.sort(key=lambda analysis: analysis.selection_score, reverse=True)
@@ -264,56 +276,97 @@ class FaceAnalyzer:
             return None
         return analyses[0]
 
-    def _update_age_estimate(
+    def _age_job_for(
         self,
         track: TrackedFace,
         frame_rgb: np.ndarray,
         bbox: tuple[int, int, int, int],
-        points: np.ndarray,
-        frame_is_stable: bool,
+        metrics: Dict[str, float],
+        motion_delta: float,
+        yaw_ratio: float,
+        roll_degrees: float,
         timestamp_ms: int,
-    ) -> tuple[Optional[float], Optional[str]]:
-        if self.age_estimator is None or track.age_smoother is None:
-            return None, None
-
-        self._consume_age_future(track)
-
-        face_width = bbox[2] - bbox[0]
-        if face_width < self.config.age_min_face_width:
-            return track.age_years, track.age_label
-
-        if (
-            not frame_is_stable
-            or track.age_stable_frames < self.config.age_stability_required_frames
-        ):
-            return track.age_years, track.age_label
-
-        should_refresh = (
-            track.age_years is None
-            or timestamp_ms - track.last_age_inference_ms >= self.config.age_inference_interval_ms
+    ) -> Optional[AgeJob]:
+        """Builds an age job when this face is due and usable; quality becomes a weight."""
+        agg = track.age_agg
+        if agg is None or track.hits < 1:
+            return None
+        interval = (
+            self.config.age_locked_refresh_ms if agg.locked else self.config.age_inference_interval_ms
         )
-        if not should_refresh or track.pending_age_future is not None:
-            return track.age_years, track.age_label
+        if track.age_last_submit_ms and timestamp_ms - track.age_last_submit_ms < interval:
+            return None
 
-        aligned_crop = self._extract_aligned_age_crop(frame_rgb, points)
+        face_width = float(bbox[2] - bbox[0])
+        if (
+            face_width < self.config.age_min_face_width
+            or yaw_ratio > self.config.age_gate_max_yaw_ratio
+            or roll_degrees > self.config.age_gate_max_roll_degrees
+        ):
+            return None
+
         face_crop = self._extract_age_crop(
             frame_rgb=frame_rgb,
             bbox=bbox,
             padding_ratio=self.config.age_crop_padding_ratio,
             top_bias_ratio=self.config.age_crop_top_bias_ratio,
         )
+        if face_crop is None:
+            return None
         body_crop = self._extract_body_crop(frame_rgb, bbox)
-        if face_crop is None and aligned_crop is None:
-            return track.age_years, track.age_label
 
-        track.pending_age_future = self.executor.submit(
-            self._run_age_inference,
-            face_crop,
-            body_crop,
-            aligned_crop,
-            timestamp_ms,
+        expression = max(
+            metrics.get("happy", 0.0),
+            metrics.get("surprised", 0.0),
+            metrics.get("angry", 0.0),
+            metrics.get("sad", 0.0),
         )
-        return track.age_years, track.age_label
+        weight = age_sample_weight(
+            face_width=face_width,
+            yaw_ratio=yaw_ratio,
+            roll_degrees=roll_degrees,
+            expression=expression,
+            mouth_open=metrics.get("mouth_open", 0.0),
+            motion=motion_delta,
+            min_face_width=float(self.config.age_min_face_width),
+            good_face_width=float(self.config.age_good_face_width),
+            max_yaw_ratio=self.config.age_gate_max_yaw_ratio,
+        )
+        # Copies: the frame buffer is reused while the worker is still running.
+        return AgeJob(
+            track_id=track.track_id,
+            face_rgb=np.ascontiguousarray(face_crop),
+            body_rgb=np.ascontiguousarray(body_crop) if body_crop is not None else None,
+            weight=weight,
+            t_ms=timestamp_ms,
+        )
+
+    def _apply_age_results(self) -> None:
+        if self.age_worker is None:
+            return
+        for result in self.age_worker.drain():
+            track = self.tracks.get(result.track_id)
+            if track is None or track.age_agg is None:
+                continue
+            calibrated = self._calibrate_age_prediction(result.age_years, aligned_crop=None)
+            track.age_agg.add(calibrated, result.weight, result.t_ms)
+            if track.age_agg.display is not None:
+                track.age_years = track.age_agg.display
+                track.age_label = age_label_for_years(track.age_agg.display)
+            else:
+                track.age_years = None
+                track.age_label = None
+
+    def age_stats(self) -> Dict[str, Any]:
+        worker = self.age_worker
+        if worker is None:
+            return {"device": "off", "ms": 0.0, "batch": 0, "errors": 0}
+        return {
+            "device": worker.device_name,
+            "ms": round(worker.last_batch_ms, 1),
+            "batch": worker.last_batch_size,
+            "errors": worker.errors,
+        }
 
     def _update_emotion_estimate(
         self,
@@ -392,26 +445,6 @@ class FaceAnalyzer:
             eye_open=base_metrics.get("eye_open", 0.0),
         )
 
-    def _consume_age_future(self, track: TrackedFace) -> None:
-        future = track.pending_age_future
-        if future is None or not future.done():
-            return
-        track.pending_age_future = None
-        try:
-            result = future.result()
-        except Exception:
-            return
-        if result is None or track.age_smoother is None:
-            return
-
-        calibrated_age, timestamp_ms = cast(Tuple[float, int], result)
-        robust_age = self._update_age_history(track, calibrated_age)
-        age_smoother = cast(ScalarSmoother, track.age_smoother)
-        smoothed_age = age_smoother.update(robust_age)
-        track.age_years = smoothed_age
-        track.age_label = age_label_for_years(smoothed_age)
-        track.last_age_inference_ms = timestamp_ms
-
     def _consume_emotion_future(self, track: TrackedFace) -> None:
         future = track.pending_emotion_future
         if future is None or not future.done():
@@ -432,28 +465,6 @@ class FaceAnalyzer:
         track.emotion_confidence = confidence
         track.emotion_margin = margin
         track.last_emotion_inference_ms = timestamp_ms
-
-    def _run_age_inference(
-        self,
-        face_crop: Optional[np.ndarray],
-        body_crop: Optional[np.ndarray],
-        aligned_crop: Optional[np.ndarray],
-        timestamp_ms: int,
-    ) -> Optional[Tuple[float, int]]:
-        if self.age_estimator is None:
-            return None
-        prediction = self.age_estimator.predict_from_crops(
-            face_rgb=face_crop,
-            body_rgb=body_crop,
-            aligned_face_rgb=aligned_crop,
-        )
-        if prediction is None:
-            return None
-        calibrated_age = self._calibrate_age_prediction(
-            age_years=prediction.age_years,
-            aligned_crop=aligned_crop,
-        )
-        return calibrated_age, timestamp_ms
 
     def _run_emotion_inference(
         self,
@@ -738,28 +749,6 @@ class FaceAnalyzer:
         normalized = self._clamp((silver_ratio - 0.16) / 0.36)
         return normalized * self.config.gray_hair_bonus_max_years
 
-    def _update_age_history(self, track: TrackedFace, age_years: float) -> float:
-        if track.age_history is None:
-            track.age_history = []
-
-        age_history = cast(List[float], track.age_history)
-        age_history.append(age_years)
-        max_size = max(int(self.config.age_history_size), 1)
-        if len(age_history) > max_size:
-            # Using list comprehension to avoid slice indexing issues in some strict analyzers
-            start_idx = len(age_history) - max_size
-            age_history = [age_history[i] for i in range(start_idx, len(age_history))]
-        track.age_history = age_history
-
-        ordered = cast(List[float], sorted(age_history))
-        trim = min(int(self.config.age_history_trim), max(0, (len(ordered) - 1) // 2))
-        if trim > 0:
-            # Using list comprehension to avoid slice indexing issues
-            ordered = [ordered[i] for i in range(trim, len(ordered) - trim)]
-        if not ordered:
-            return age_years
-        return float(np.mean(np.asarray(ordered, dtype=np.float32)))
-
     def _age_motion_delta(
         self,
         track: TrackedFace,
@@ -783,36 +772,8 @@ class FaceAnalyzer:
         yaw_ratio = abs(left_span - right_span) / max(left_span + right_span, 1e-6)
 
         eye_vector = right_eye - left_eye
-        roll_degrees = abs(float(np.degrees(np.arctan2(eye_vector[1], eye_vector[0]))))
+        roll_degrees = abs(float(np.degrees(np.arctan2(eye_vector[1], abs(eye_vector[0]) + 1e-6))))
         return yaw_ratio, roll_degrees
-
-    def _is_age_frame_stable(
-        self,
-        track: TrackedFace,
-        metrics: Dict[str, float],
-        motion_delta: float,
-        yaw_ratio: float,
-        roll_degrees: float,
-    ) -> bool:
-        if track.hits < 2:
-            return False
-
-        strongest_expression = max(
-            metrics.get("happy", 0.0),
-            metrics.get("surprised", 0.0),
-            metrics.get("angry", 0.0),
-            metrics.get("sad", 0.0),
-        )
-        return bool(
-            metrics.get("tracking_confidence", 0.0)
-            >= self.config.age_stability_min_tracking_confidence
-            and metrics.get("presence", 0.0) >= self.config.age_stability_min_presence
-            and strongest_expression <= self.config.age_stability_max_expression
-            and metrics.get("mouth_open", 1.0) <= self.config.age_stability_max_mouth_open
-            and motion_delta <= self.config.age_stability_max_motion
-            and yaw_ratio <= self.config.age_stability_max_yaw_ratio
-            and roll_degrees <= self.config.age_stability_max_roll_degrees
-        )
 
     def _match_tracks(
         self,
@@ -976,12 +937,8 @@ class FaceAnalyzer:
                 emotion_backend=self.config.emotion_backend.lower(),
             ),
             emotion_scores=self._default_emotion_scores(),
-            age_smoother=(
-                ScalarSmoother(self.config.age_smoothing_alpha)
-                if self.age_estimator is not None
-                else None
-            ),
-            age_history=[],
+            age_agg=AgeAggregator(self.age_settings) if self.age_estimator is not None else None,
+            first_seen_ms=timestamp_ms,
             last_seen_ms=timestamp_ms,
         )
         self.tracks[track.track_id] = track
@@ -1000,8 +957,6 @@ class FaceAnalyzer:
             track = self.tracks.pop(track_id, None)
             if track is None:
                 continue
-            if track.pending_age_future is not None:
-                track.pending_age_future.cancel()
             if track.pending_emotion_future is not None:
                 track.pending_emotion_future.cancel()
 
@@ -1610,6 +1565,8 @@ class FaceAnalyzer:
         return float(max(minimum, min(maximum, value)))
 
     def close(self) -> None:
+        if self.age_worker is not None:
+            self.age_worker.close()
         self.executor.shutdown(wait=False, cancel_futures=True)
         if self.emotion_estimator is not None:
             self.emotion_estimator.close()

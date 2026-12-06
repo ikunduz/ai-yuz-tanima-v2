@@ -1,3 +1,6 @@
+import logging
+import os
+import shutil
 from dataclasses import dataclass
 from typing import Dict, List, Optional
 
@@ -14,9 +17,29 @@ except ImportError:
     torch = None
 
 try:
-    from .config import AppConfig
+    from .config import PROJECT_ROOT, AppConfig
 except ImportError:
-    from config import AppConfig
+    from config import PROJECT_ROOT, AppConfig
+
+log = logging.getLogger(__name__)
+
+
+def _install_bundled_model(engine: str, model_name: str) -> None:
+    """EmotiEffLib downloads its model into ~/.emotiefflib on first use. The kiosk may have no
+    internet, so a copy shipped in models/emotiefflib/ is put there first."""
+    file_name = f"{model_name}.onnx" if engine == "onnx" else f"{model_name}.pt"
+    bundled = PROJECT_ROOT / "models" / "emotiefflib" / file_name
+    target_dir = os.path.join(os.path.expanduser("~"), ".emotiefflib")
+    target = os.path.join(target_dir, file_name)
+    if os.path.isfile(target) or not bundled.is_file():
+        return
+    try:
+        os.makedirs(target_dir, exist_ok=True)
+        shutil.copyfile(bundled, target + ".tmp")
+        os.replace(target + ".tmp", target)
+        log.info("Duygu modeli kopyalandi: %s", target)
+    except OSError:
+        log.exception("Duygu modeli kopyalanamadi")
 
 
 @dataclass
@@ -59,6 +82,7 @@ class EmotiEffLibEmotionEstimator(BaseEmotionEstimator):
             elif torch.backends.mps.is_available():
                 device_name = "mps"
 
+        _install_bundled_model(config.emotion_emotiefflib_engine, config.emotion_emotiefflib_model_name)
         self.recognizer = EmotiEffLibRecognizer(
             engine=config.emotion_emotiefflib_engine,
             model_name=config.emotion_emotiefflib_model_name,

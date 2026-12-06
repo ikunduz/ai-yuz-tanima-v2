@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 import sys
-from typing import Optional
+from typing import List, Optional, Tuple
 
 import cv2
 import numpy as np
@@ -119,6 +119,8 @@ def _letterbox_rgb(image_rgb: np.ndarray, target_size: int) -> np.ndarray:
 class BaseAgeEstimator:
     backend_name = "base"
 
+    device_name = "cpu"
+
     def predict_from_crops(
         self,
         face_rgb: Optional[np.ndarray],
@@ -126,6 +128,18 @@ class BaseAgeEstimator:
         aligned_face_rgb: Optional[np.ndarray] = None,
     ) -> Optional[AgePrediction]:
         raise NotImplementedError
+
+    def predict_batch(
+        self,
+        items: List[Tuple[Optional[np.ndarray], Optional[np.ndarray]]],
+        flip_tta: bool = False,
+    ) -> List[Optional[float]]:
+        """Age in years for each (face, body) pair; None where no prediction."""
+        ages: List[Optional[float]] = []
+        for face_rgb, body_rgb in items:
+            prediction = self.predict_from_crops(face_rgb=face_rgb, body_rgb=body_rgb)
+            ages.append(prediction.age_years if prediction is not None else None)
+        return ages
 
     def close(self) -> None:
         return None
@@ -348,6 +362,48 @@ class MiVoloAgeEstimator(BaseAgeEstimator):
             gender_label=gender_label,
             gender_confidence=gender_confidence,
         )
+
+    def predict_batch(
+        self,
+        items: List[Tuple[Optional[np.ndarray], Optional[np.ndarray]]],
+        flip_tta: bool = False,
+    ) -> List[Optional[float]]:
+        """One forward pass for every face (and its mirror image when flip_tta)."""
+        valid = [
+            index
+            for index, (face_rgb, body_rgb) in enumerate(items)
+            if (face_rgb is not None and face_rgb.size != 0)
+            or (body_rgb is not None and body_rgb.size != 0)
+        ]
+        ages: List[Optional[float]] = [None] * len(items)
+        if not valid:
+            return ages
+
+        faces = [items[index][0] for index in valid]
+        bodies = [items[index][1] for index in valid]
+        if flip_tta:
+            faces = faces + [self._flip(image) for image in faces]
+            bodies = bodies + [self._flip(image) for image in bodies]
+
+        faces_input = self._prepare_inputs(faces)
+        body_input = self._prepare_inputs(bodies)
+        with torch.inference_mode():
+            output = self.model(faces_input=faces_input, body_input=body_input)
+        raw = output.age_output.detach().float().cpu().numpy().reshape(-1)
+
+        count = len(valid)
+        for position, index in enumerate(valid):
+            value = float(raw[position])
+            if flip_tta:
+                value = (value + float(raw[position + count])) / 2.0
+            ages[index] = normalize_age_years(value, min_age=0.0, max_age=100.0)
+        return ages
+
+    @staticmethod
+    def _flip(image: Optional[np.ndarray]) -> Optional[np.ndarray]:
+        if image is None or image.size == 0:
+            return image
+        return np.ascontiguousarray(image[:, ::-1])
 
     def close(self) -> None:
         if torch is not None:

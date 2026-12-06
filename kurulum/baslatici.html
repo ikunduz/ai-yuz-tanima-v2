@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<!-- Bekci pencere basligina bakar: "Yapay Zek" ile baslayan baslik saglikli sayilir. Degistirme. -->
+<title>Yapay Zekâ Aynası açılıyor</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  @font-face { font-family: "Montserrat"; font-weight: 600; src: url("../web/fonts/Montserrat-SemiBold.ttf"); }
+  @font-face { font-family: "Montserrat"; font-weight: 500; src: url("../web/fonts/Montserrat-Medium.ttf"); }
+  html, body { margin: 0; height: 100%; overflow: hidden; cursor: none; user-select: none;
+    background: radial-gradient(ellipse at 50% 40%, #241857, #0c0824 75%); color: #fff;
+    font-family: "Montserrat", "Segoe UI", Arial, sans-serif; }
+  .wrap { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; text-align: center; padding: 0 8vw;
+    animation: drift 97s ease-in-out infinite alternate; }
+  .orb { width: 9vh; height: 9vh; border-radius: 50%; border: .8vh solid rgba(242, 92, 180, .18);
+    border-top-color: #F25CB4; animation: spin 1.1s linear infinite; }
+  h1 { margin: 0; font-size: 6vh; font-weight: 600; }
+  p { margin: 0; font-size: 2.6vh; font-weight: 500; color: rgba(255, 255, 255, .72); max-width: 70vw; line-height: 1.4; }
+  .warn { color: #FFC24B; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* OLED: nothing stays on the same pixels for long */
+  @keyframes drift { from { transform: translate(-1vw, -1vh); } to { transform: translate(1vw, 1vh); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="orb"></div>
+  <h1>Yapay Zekâ Aynası</h1>
+  <p id="note">Yapay zekâ uyanıyor…</p>
+</div>
+<script>
+(function () {
+  // The Python server on this computer; the exhibit opens as soon as it answers.
+  var APP_URL = "http://127.0.0.1:8765/";
+  var attempt = 0;
+  var note = document.getElementById("note");
+
+  function probe(timeoutMs) {
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; resolve(false); } }, timeoutMs);
+      // no-cors: a file:// page may not read the answer, but a refused connection still fails.
+      fetch(APP_URL + "config.json?t=" + Date.now(), { mode: "no-cors", cache: "no-store" })
+        .then(function () { if (!done) { done = true; clearTimeout(timer); resolve(true); } })
+        .catch(function () { if (!done) { done = true; clearTimeout(timer); resolve(false); } });
+    });
+  }
+
+  function tryOpen() {
+    attempt += 1;
+    probe(4000).then(function (ok) {
+      if (ok) {
+        window.location.replace(APP_URL);
+        return;
+      }
+      if (attempt >= 40) {
+        // About 2 minutes: the watchdog is restarting things; say so calmly.
+        note.className = "warn";
+        note.textContent = "Uygulama yeniden başlatılıyor, lütfen biraz bekleyin.";
+      }
+      setTimeout(tryOpen, 3000);
+    });
+  }
+
+  tryOpen();
+})();
+</script>
+</body>
+</html>
